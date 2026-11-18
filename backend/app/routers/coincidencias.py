@@ -56,6 +56,9 @@ def _present(match: dict, reports: dict[str, dict], user: User) -> dict:
         "claim_note": match["claim_note"],
         "my_report_id": mine["id"],
         "my_role": "lost_owner" if is_lost_owner else "found_owner",
+        # "Volvieron a casa": el dueño puede compartir su reencuentro (migración 7).
+        "my_report_status": mine["status"],
+        "my_reunion_shared_at": mine.get("reunion_shared_at") if is_lost_owner else None,
         # D2 + migración 6: el dueño pide el contacto; quien encontró acepta o rechaza.
         "can_request": is_lost_owner and status == "suggested",
         "can_answer": (not is_lost_owner) and status == "requested",

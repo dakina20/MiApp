@@ -250,6 +250,15 @@
   - Los números viejos mal escritos ya no generan enlaces a otro país: se muestran tal cual con el aviso "parece mal escrito".
   - **78/78 pruebas pasan** (nuevo `test_telefonos.py`).
 
+- **"Volvieron a casa" y contador en la portada (2026-11-18), pedidos por Daniela. ✅ Probado.** Daniela aplicó la migración 7.
+  - Al resolverse un caso, el DUEÑO ve "¿Quieres compartir este reencuentro?" (en la coincidencia y en su reporte). Si acepta, aparece en Explorar → filtro "Volvieron a casa": foto, especie, color, zona y fecha; nunca contactos, nombres, ubicación exacta ni comentarios. Puede dejar de compartirlo.
+  - Portada: "N mascotas ya volvieron a casa con PetAlert" (cuenta las coincidencias confirmadas; público, sin datos de nadie; solo aparece si hay al menos 1).
+  - Migración `20261118000007_reencuentros.sql` (columna `reunion_shared_at` + función `share_reunion`, solo el dueño de un reporte perdido resuelto). Probada en el PostgreSQL temporal: pasan todos los escenarios.
+  - Backend: `routers/reencuentros.py` (`GET /api/reunions`, `POST /api/reports/{id}/reunion`, `GET /api/stats`); la foto de una historia compartida la puede ver cualquier persona con cuenta.
+  - Prueba nueva `test_volvieron_a_casa_y_contador` (con una tercera persona que no participó). **79/79 pruebas pasan contra el Supabase real.** Capturas en celular y computador revisadas (panel para compartir, filtro "Volvieron a casa", contador de la portada); sin errores de JavaScript ni desplazamiento horizontal.
+  - Ojo para la presentación: el contador cuenta también los reencuentros de prueba que haya en la base.
+  - No se hizo (Daniela eligió solo 2 y 3): cerrar automáticamente las otras sugerencias/solicitudes de un caso resuelto.
+
 ## Pendiente
 - **Etapa 6:** ampliar la muestra a 15–30 animales, con más gatos y algunos animales de 1 sola foto como distractores, y volver a medir antes de fijar el umbral.
 - Recuperar contraseña ("olvidé mi contraseña") no está implementado todavía.

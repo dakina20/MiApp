@@ -160,7 +160,57 @@
     return (r.type === 'lost' ? 'Se perdió · ' : 'Se encontró · ') + speciesName(r.species);
   }
 
+  // "Volvieron a casa": historia de reencuentro (sin enlace, contactos ni comentarios).
+  function reunionItem(r, asPost) {
+    const title = speciesName(r.species) + ' volvió a casa';
+    const facts = [r.color, SIZE[r.size], r.breed].filter(Boolean).join(' · ');
+    const when = 'Volvió a casa el ' + new Date(r.resolved_at).toLocaleDateString('es-CO', { dateStyle: 'long' });
+    if (asPost) {
+      return el('article', { class: 'report-post reunion' },
+        el('div', { class: 'post-head' },
+          el('span', { class: 'post-avatar post-avatar-reunion', 'aria-hidden': 'true', text: '♥' }),
+          el('div', { class: 'post-head-text' }, el('strong', { text: title }),
+            el('small', { text: (r.location_label ? r.location_label + ' · ' : '') + when })),
+          el('div', { class: 'badges' }, badge('reunion', 'Reencuentro'))),
+        photoImg(firstPhoto(r), 'post-photo', 'Foto de la mascota que volvió a casa'),
+        el('div', { class: 'post-body' }, facts ? el('p', { class: 'post-facts', text: facts }) : null,
+          el('p', { class: 'post-text', text: 'Gracias a la comunidad de PetAlert, esta mascota está de nuevo con su familia.' })));
+    }
+    return el('article', { class: 'report-card reunion' },
+      photoImg(firstPhoto(r), 'thumb', 'Foto de la mascota que volvió a casa'),
+      el('div', { class: 'report-card-body' },
+        el('div', { class: 'badges' }, badge('reunion', 'Reencuentro')),
+        el('h3', { text: title }),
+        facts ? el('p', { class: 'meta', text: facts }) : null,
+        el('p', { class: 'meta', text: (r.location_label ? r.location_label + ' · ' : '') + when })));
+  }
+
+  // Panel para que el DUEÑO decida si comparte su reencuentro en "Volvieron a casa".
+  function reunionSharePanel(reportId, sharedAt) {
+    const panel = el('div', { class: 'panel reunion-panel' });
+    function paint(at) {
+      const shared = Boolean(at);
+      panel.replaceChildren(
+        el('h3', { text: shared ? 'Tu reencuentro está en "Volvieron a casa"' : '¡Qué alegría que volvió a casa!' }),
+        el('p', { class: 'hint', style: 'margin:-6px 0 12px;', text: shared
+          ? 'La comunidad ve la foto, el tipo de animal, el color, la zona y la fecha. Nunca tu nombre ni tus contactos.'
+          : '¿Quieres compartir este reencuentro en "Volvieron a casa"? Se verá la foto, el tipo de animal, el color, la zona y la fecha; nunca tu nombre ni tus contactos. Anima a otras familias a seguir buscando.' }),
+        el('button', { class: shared ? 'btn btn-outline btn-sm' : 'btn btn-coral btn-sm', type: 'button',
+          text: shared ? 'Dejar de compartir' : 'Sí, compartir mi reencuentro', onclick: async (e) => {
+            const done = busy(e.currentTarget, 'Guardando…');
+            try {
+              const res = await api('/api/reports/' + reportId + '/reunion', { method: 'POST', body: { share: !shared } });
+              toast(res.reunion_shared_at ? '¡Gracias! Tu reencuentro ya aparece en "Volvieron a casa".' : 'Ya no se muestra en "Volvieron a casa".');
+              paint(res.reunion_shared_at);
+            } catch (err) { done(); toast(err.message, true); }
+          } }));
+    }
+    paint(sharedAt);
+    return panel;
+  }
+
   function reportCard(r) {
+    if (r.reunion) return reunionItem(r, false);
     return el('a', { class: 'report-card', href: '#reporte/' + r.id },
       photoImg(firstPhoto(r), 'thumb', 'Foto de ' + reportTitle(r)),
       el('div', { class: 'report-card-body' },
@@ -175,6 +225,7 @@
 
   // Vista "lista": una publicación por fila, como en las redes sociales del celular.
   function reportPost(r) {
+    if (r.reunion) return reunionItem(r, true);
     // Comentarios dentro de la publicación (sin entrar al reporte), como en las redes.
     let actions = null;
     let commentsBox = null;
@@ -253,7 +304,7 @@
     const state = { offset: 0 };
     const reports = reportCollection();
     const emptyHolder = el('div');
-    const typeSel = selectEl('f-type', [['', 'Perdidas y encontradas'], ['lost', 'Mascotas perdidas'], ['found', 'Mascotas encontradas']]);
+    const typeSel = selectEl('f-type', [['', 'Perdidas y encontradas'], ['lost', 'Mascotas perdidas'], ['found', 'Mascotas encontradas'], ['reunited', 'Volvieron a casa']]);
     const spSel = selectEl('f-species', [['', 'Todas las especies'], ...speciesList.map((s) => [s.code, s.name_es])]);
     typeSel.setAttribute('aria-label', 'Filtrar por tipo');
     spSel.setAttribute('aria-label', 'Filtrar por especie');
@@ -262,15 +313,18 @@
     async function load(reset) {
       if (reset) { state.offset = 0; reports.clear(); emptyHolder.replaceChildren(); }
       const params = new URLSearchParams({ limit: PAGE_SIZE, offset: state.offset });
-      if (typeSel.value) params.set('type', typeSel.value);
+      const reunited = typeSel.value === 'reunited';
+      if (typeSel.value && !reunited) params.set('type', typeSel.value);
       if (spSel.value) params.set('species', spSel.value);
-      const rows = await api('/api/reports?' + params);
+      const rows = await api((reunited ? '/api/reunions?' : '/api/reports?') + params);
       reports.add(rows);
       state.offset += rows.length;
       more.hidden = rows.length < PAGE_SIZE;
       if (!reports.size) {
-        emptyHolder.append(emptyBox('No hay reportes publicados con estos filtros.',
-          el('a', { class: 'btn btn-primary', href: '#nuevo', text: 'Crear un reporte' })));
+        emptyHolder.append(reunited
+          ? emptyBox('Todavía no hay reencuentros compartidos. Cuando una mascota vuelva a casa, su dueño podrá contarlo aquí.')
+          : emptyBox('No hay reportes publicados con estos filtros.',
+            el('a', { class: 'btn btn-primary', href: '#nuevo', text: 'Crear un reporte' })));
       }
     }
     const reload = () => load(true).catch((e) => toast(e.message, true));
@@ -417,6 +471,7 @@
         }
       }
       right.append(matchPanel);
+      if (r.type === 'lost' && r.status === 'resolved') right.prepend(reunionSharePanel(r.id, r.reunion_shared_at));
     } else if (r.status === 'active' && r.type === 'found') {
       // Reporte encontrado de otra persona: "Es mi mascota" (con filtros y advertencia).
       const mine = (await api('/api/reports/mine')).filter((x) => x.type === 'lost' && x.status === 'active' && x.species === r.species);
@@ -703,6 +758,8 @@
             photos.length ? el('div', { class: 'photo-grid' }, photos.map((p, i) => photoImg(p.id, 'thumb', 'Foto ' + (i + 1)))) : el('p', { class: 'muted', text: 'Sin fotos disponibles.' })),
           el('div', { class: 'panel' }, el('h3', { text: 'Datos' }), facts)),
         el('div', null,
+          owner && m.status === 'confirmed' && m.my_report_status === 'resolved'
+            ? reunionSharePanel(m.my_report_id, m.my_reunion_shared_at) : null,
           el('div', { class: 'panel' }, el('h3', { text: 'Contacto' }), sena, contact,
             el('div', { style: 'margin-top:14px;' }, matchActions(m))),
           el('div', { class: 'panel' },

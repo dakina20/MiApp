@@ -81,7 +81,7 @@ def users(admin):
         return {"id": created[-1], "email": email,
                 "h": {"Authorization": f"Bearer {r.json()['access_token']}"}}
 
-    yield {"ana": create("ana"), "beto": create("beto")}
+    yield {"ana": create("ana"), "beto": create("beto"), "carla": create("carla")}
 
     # Limpieza: primero los archivos de Storage (no se borran en cascada), luego las cuentas.
     if created:
@@ -422,3 +422,38 @@ def test_descartar_y_retirar(api, users, admin):
     assert withdrawn["status"] == "withdrawn"
     assert api.patch(f"/api/reports/{lost['id']}", headers=ana["h"], json={"color": "x"}).status_code == 409
     assert api.get(f"/api/reports/{lost['id']}", headers=beto["h"]).status_code == 404
+
+
+def test_volvieron_a_casa_y_contador(api, users, admin):
+    ana, beto = users["ana"], users["beto"]
+    lost = active_report(api, ana, "lost", contact_email="ana@example.com")
+    found = active_report(api, beto, "found")
+    match_id = insert_match(admin, lost["id"], found["id"])
+    before = ok(api.get("/api/stats"))["reunited"]          # público: sin sesión
+    # Mientras no esté resuelto, no se puede compartir.
+    assert api.post(f"/api/reports/{lost['id']}/reunion", headers=ana["h"], json={"share": True}).status_code == 409
+    ok(api.post(f"/api/matches/{match_id}/request", headers=ana["h"], json={"note": "collar rojo con placa"}))
+    ok(api.post(f"/api/matches/{match_id}/answer", headers=beto["h"], json={"accept": True}))
+
+    # Ana ve la invitación a compartir; Beto no puede compartir el reencuentro de Ana.
+    view = ok(api.get(f"/api/matches/{match_id}", headers=ana["h"]))
+    assert view["my_report_status"] == "resolved" and view["my_reunion_shared_at"] is None
+    assert api.post(f"/api/reports/{lost['id']}/reunion", headers=beto["h"], json={"share": True}).status_code == 403
+    assert lost["id"] not in [r["id"] for r in ok(api.get("/api/reunions", headers=beto["h"]))]
+
+    shared = ok(api.post(f"/api/reports/{lost['id']}/reunion", headers=ana["h"], json={"share": True}))
+    assert shared["reunion_shared_at"]
+    stories = ok(api.get("/api/reunions", headers=beto["h"], params={"species": "dog"}))
+    story = next(s for s in stories if s["id"] == lost["id"])
+    # Solo datos públicos: nada de contacto, dueño, ubicación exacta ni comentarios.
+    assert set(story) <= {"id", "species", "breed", "color", "size", "location_label", "resolved_at",
+                          "reunion_shared_at", "photos", "reunion"}
+    # Cualquier persona con cuenta (Carla no participó en nada) puede ver la foto de la historia.
+    photo_id = story["photos"][0]["id"]
+    ok(api.get(f"/api/photos/{photo_id}/url", headers=users["carla"]["h"]))
+    assert ok(api.get("/api/stats"))["reunited"] >= before  # (caché de 5 min: no baja)
+
+    # Ana deja de compartir: desaparece.
+    ok(api.post(f"/api/reports/{lost['id']}/reunion", headers=ana["h"], json={"share": False}))
+    assert lost["id"] not in [r["id"] for r in ok(api.get("/api/reunions", headers=beto["h"]))]
+    assert api.get(f"/api/photos/{photo_id}/url", headers=users["carla"]["h"]).status_code == 404

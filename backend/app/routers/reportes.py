@@ -19,7 +19,7 @@ router = APIRouter(prefix="/api/reports", tags=["reportes"])
 
 REPORT_COLS = ("id,user_id,pet_id,type,status,species,breed,color,size,distinctive_features,"
                "event_at,location_label,approx_lat,approx_lng,published_at,resolved_at,"
-               "created_at,updated_at")
+               "created_at,updated_at,reunion_shared_at")
 PRIVATE_COLS = "exact_lat,exact_lng,contact_phone,contact_email"
 DESCRIPTIVE = ("breed", "color", "size", "distinctive_features", "event_at", "location_label")
 PRIVATE = ("contact_phone", "contact_email")

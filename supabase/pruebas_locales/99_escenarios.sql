@@ -161,4 +161,16 @@ SET ROLE service_role;
 SELECT t.ok((SELECT is_new FROM public.save_match_suggestion(:'ana_lost2', :'f3', 'dinov2_s', 0.6, 1, 0.7)), 'el motor guarda una sugerencia nueva');
 SELECT t.ok((SELECT count(*) >= 0 FROM public.find_match_candidates(:'eve_lost', 'dinov2_s', 50)), 'find_match_candidates corre');
 RESET ROLE;
+\echo '--- 9. Volvieron a casa (migración 7)'
+SET ROLE authenticated;
+SELECT set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000000b1","is_anonymous":false}', false);
+SELECT t.expect_error(format('SELECT public.share_reunion(%L, true)', :'ana_lost'), 'no encontrado');
+SELECT set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000000e1","is_anonymous":false}', false);
+SELECT t.expect_error(format('SELECT public.share_reunion(%L, true)', :'eve_lost'), 'ya volvió a casa');
+SELECT set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000000a1","is_anonymous":false}', false);
+SELECT t.ok(public.share_reunion(:'ana_lost', true) IS NOT NULL, 'Ana comparte su reencuentro');
+SELECT t.ok(public.share_reunion(:'ana_lost', false) IS NULL, 'Ana deja de compartirlo');
+SELECT t.expect_error(format('UPDATE public.reports SET reunion_shared_at = now() WHERE id = %L', :'ana_lost'), 'permission denied');
+RESET ROLE;
+SELECT t.expect_error(format('UPDATE public.reports SET reunion_shared_at = now() WHERE id = %L', :'eve_lost'), 'reports_reunion_shared');
 \echo '=== TODOS LOS ESCENARIOS PASARON ==='

@@ -11,6 +11,7 @@ Deben ejecutarse **en orden** y **una sola vez** por proyecto:
 | 4 | `20261112000004_reporte_rapido_anonimo.sql` | reporte rápido sin cuenta (invitados) |
 | 5 | `20261117000005_motor_coincidencias.sql` | funciones del motor de coincidencias |
 | 6 | `20261118000006_solicitudes_contacto_comentarios.sql` | "Es mi mascota" con aceptación, filtros y límite de 3 teléfonos cada 24 h; comentarios en reportes |
+| 7 | `20261118000007_reencuentros.sql` | "Volvieron a casa": el dueño puede compartir su reencuentro |
 
 ## Probarlas antes en tu computador (opcional)
 

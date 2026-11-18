@@ -101,3 +101,22 @@
     if (session && link && !window.PetAlert.isAnonymous(session)) link.textContent = 'Mi cuenta';
   }).catch(() => { /* sin servidor: la landing sigue funcionando */ });
 })();
+
+// Contador de la portada: "N mascotas han vuelto a casa con PetAlert" (público, sin datos de nadie).
+// Solo aparece si ya hay al menos un reencuentro confirmado.
+(function () {
+  'use strict';
+  const box = document.getElementById('hero-reunions');
+  if (!box) return;
+  fetch('/api/stats')
+    .then((r) => (r.ok ? r.json() : null))
+    .then((data) => {
+      const n = data && Number(data.reunited);
+      if (!n || n < 1) return;
+      document.getElementById('hero-reunions-text').textContent = n === 1
+        ? '1 mascota ya volvió a casa con PetAlert'
+        : n.toLocaleString('es-CO') + ' mascotas ya volvieron a casa con PetAlert';
+      box.hidden = false;
+    })
+    .catch(() => { /* sin contador: no pasa nada */ });
+})();

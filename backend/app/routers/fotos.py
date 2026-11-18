@@ -86,7 +86,11 @@ async def photo_url(photo_id: UUID, user: User = Depends(require_user)):
         related = await supabase.db("GET", "matches", token=user.token, params={
             "select": "id", "status": "neq.discarded", "limit": "1",
             "or": f"(lost_report_id.eq.{rows[0]['report_id']},found_report_id.eq.{rows[0]['report_id']})"})
-        if not related:
+        # c) O es de un reencuentro que el dueño aceptó compartir en "Volvieron a casa" (migración 7).
+        story = [] if related or user.is_anonymous else await supabase.db("GET", "reports", admin=True, params={
+            "select": "id", "id": f"eq.{rows[0]['report_id']}", "status": "eq.resolved",
+            "reunion_shared_at": "not.is.null"})
+        if not related and not story:
             raise HTTPException(status_code=404, detail="Foto no encontrada")
     url, expires_in = await supabase.signed_photo_url(rows[0]["storage_path"])
     return {"url": url, "expires_in": expires_in}
